@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smart City Real-Time Air Quality & Traffic Analytics — Chennai, India">
+    <title>{% block title %}Smart City Dashboard{% endblock %} — Chennai</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a1f35;
+            --bg-glass: rgba(26, 31, 53, 0.7);
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-purple: #8b5cf6;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: rgba(148, 163, 184, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --shadow-glow: 0 0 30px rgba(59, 130, 246, 0.15);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background:
+                radial-gradient(ellipse at 20% 50%, rgba(59,130,246,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(139,92,246,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(6,182,212,0.05) 0%, transparent 50%);
+            pointer-events: none; z-index: 0;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            position: fixed; left: 0; top: 0;
+            width: 260px; height: 100vh;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--glass-border);
+            padding: 1.5rem;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+            transition: transform 0.3s ease;
+        }
+        .sidebar .brand {
+            display: flex; align-items: center; gap: 12px;
+            margin-bottom: 2rem; padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        .sidebar .brand-icon {
+            width: 42px; height: 42px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.3rem; color: white;
+            box-shadow: 0 4px 15px rgba(59,130,246,0.3);
+        }
+        .sidebar .brand h1 {
+            font-size: 1.1rem; font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .sidebar .brand small { font-size: 0.7rem; color: var(--text-secondary); }
+
+        .nav-link {
+            display: flex; align-items: center; gap: 12px;
+            padding: 0.75rem 1rem; margin-bottom: 4px;
+            color: var(--text-secondary); border-radius: 10px;
+            transition: all 0.2s ease; font-weight: 500;
+            text-decoration: none; font-size: 0.9rem;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(59,130,246,0.1);
+            color: var(--accent-blue);
+        }
+        .nav-link.active {
+            background: linear-gradient(135deg, rgba(59,130,246,0.15), rgba(139,92,246,0.1));
+            box-shadow: 0 0 20px rgba(59,130,246,0.1);
+        }
+        .nav-link i { font-size: 1.15rem; width: 24px; text-align: center; }
+
+        /* Main content */
+        .main-content {
+            margin-left: 260px;
+            padding: 2rem;
+            position: relative; z-index: 1;
+        }
+
+        /* Cards */
+        .glass-card {
+            background: var(--bg-glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            backdrop-filter: blur(20px);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        /* Status dots */
+        .status-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            display: inline-block; margin-right: 6px;
+            animation: pulse 2s infinite;
+        }
+        .status-dot.good { background: var(--accent-emerald); box-shadow: 0 0 10px var(--accent-emerald); }
+        .status-dot.moderate { background: var(--accent-amber); box-shadow: 0 0 10px var(--accent-amber); }
+        .status-dot.bad { background: var(--accent-red); box-shadow: 0 0 10px var(--accent-red); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* AQI colors */
+        .aqi-good { color: var(--accent-emerald); }
+        .aqi-moderate { color: var(--accent-amber); }
+        .aqi-unhealthy { color: #f97316; }
+        .aqi-very-unhealthy { color: var(--accent-red); }
+        .aqi-hazardous { color: #a855f7; }
+
+        .badge-low { background: rgba(16,185,129,0.15); color: var(--accent-emerald); border: 1px solid rgba(16,185,129,0.3); }
+        .badge-medium { background: rgba(245,158,11,0.15); color: var(--accent-amber); border: 1px solid rgba(245,158,11,0.3); }
+        .badge-high { background: rgba(249,115,22,0.15); color: #f97316; border: 1px solid rgba(249,115,22,0.3); }
+        .badge-critical { background: rgba(239,68,68,0.15); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.3); }
+
+        /* Page header */
+        .page-header {
+            margin-bottom: 2rem;
+        }
+        .page-header h2 {
+            font-size: 1.8rem; font-weight: 800;
+            margin-bottom: 0.25rem;
+        }
+        .page-header p { color: var(--text-secondary); font-size: 0.9rem; }
+
+        /* Refresh indicator */
+        .refresh-indicator {
+            position: fixed; top: 1rem; right: 1rem;
+            background: var(--bg-glass);
+            border: 1px solid var(--glass-border);
+            padding: 0.5rem 1rem; border-radius: 10px;
+            font-size: 0.8rem; color: var(--text-secondary);
+            backdrop-filter: blur(10px); z-index: 1000;
+        }
+        .refresh-indicator .bi { color: var(--accent-cyan); }
+
+        /* Table styling */
+        .table-dark { --bs-table-bg: transparent; }
+        .table thead th {
+            background: rgba(59,130,246,0.08);
+            border-bottom: 1px solid var(--glass-border);
+            font-weight: 600; font-size: 0.85rem;
+            color: var(--text-secondary); text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .table td {
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: middle; font-size: 0.9rem;
+        }
+
+        /* Button */
+        .btn-glow {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border: none; color: white; font-weight: 600;
+            padding: 0.6rem 1.5rem; border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(59,130,246,0.3);
+            transition: all 0.2s;
+        }
+        .btn-glow:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(59,130,246,0.4);
+            color: white;
+        }
+
+        .select-styled {
+            background: var(--bg-card); border: 1px solid var(--glass-border);
+            color: var(--text-primary); border-radius: 10px;
+            padding: 0.6rem 1rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .main-content { margin-left: 0; }
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="brand">
+            <div class="brand-icon"><i class="bi bi-buildings"></i></div>
+            <div>
+                <h1>SmartCity</h1>
+                <small>Chennai Analytics</small>
+            </div>
+        </div>
+        <a href="/dashboard" class="nav-link {% if request.path == '/' or request.path == '/dashboard' %}active{% endif %}">
+            <i class="bi bi-grid-1x2-fill"></i> Live Dashboard
+        </a>
+        <a href="/heatmap" class="nav-link {% if request.path == '/heatmap' %}active{% endif %}">
+            <i class="bi bi-map-fill"></i> AQI Heatmap
+        </a>
+        <a href="/traffic" class="nav-link {% if request.path == '/traffic' %}active{% endif %}">
+            <i class="bi bi-car-front-fill"></i> Traffic Alerts
+        </a>
+        <a href="/route" class="nav-link {% if request.path == '/route' %}active{% endif %}">
+            <i class="bi bi-signpost-split-fill"></i> Safe Routes
+        </a>
+        <a href="/alerts" class="nav-link {% if request.path == '/alerts' %}active{% endif %}">
+            <i class="bi bi-bell-fill"></i> Notifications
+        </a>
+    </nav>
+
+    <!-- Main -->
+    <div class="main-content">
+        <div class="refresh-indicator">
+            <i class="bi bi-broadcast"></i> Live — Auto-refresh 30s
+        </div>
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function getAqiClass(aqi) {
+            if (aqi <= 50) return 'aqi-good';
+            if (aqi <= 100) return 'aqi-moderate';
+            if (aqi <= 150) return 'aqi-unhealthy';
+            if (aqi <= 300) return 'aqi-very-unhealthy';
+            return 'aqi-hazardous';
+        }
+        function getRiskBadge(label) {
+            return 'badge-' + label.toLowerCase();
+        }
+        function getStatusDot(aqi) {
+            if (aqi <= 100) return 'good';
+            if (aqi <= 200) return 'moderate';
+            return 'bad';
+        }
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Traffic Alerts{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="bi bi-car-front-fill" style="color: var(--accent-amber)"></i> Traffic Alerts</h2>
+    <p>Real-time congestion monitoring with trend indicators</p>
+</div>
+
+<div class="glass-card">
+    <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0" id="traffic-table">
+            <thead>
+                <tr>
+                    <th>Zone</th>
+                    <th>Vehicles</th>
+                    <th>Avg Speed</th>
+                    <th>Congestion</th>
+                    <th>Level Bar</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for zone_id, z in zones.items() %}
+                <tr class="{% if z.congestion_level >= 8 %}table-danger{% elif z.congestion_level >= 5 %}table-warning{% endif %}"
+                    style="{% if z.congestion_level >= 8 %}background:rgba(239,68,68,0.08){% elif z.congestion_level >= 5 %}background:rgba(245,158,11,0.05){% endif %}">
+                    <td>
+                        <div style="font-weight:600;">{{ z.name }}</div>
+                        <small class="text-secondary">{{ z.lat }}°N</small>
+                    </td>
+                    <td>
+                        <span style="font-weight:700; font-size:1.1rem;">{{ z.vehicle_count }}</span>
+                    </td>
+                    <td>
+                        <span style="font-weight:600;">{{ z.avg_speed }}</span>
+                        <small class="text-secondary">km/h</small>
+                    </td>
+                    <td>
+                        <span style="font-size:1.3rem; font-weight:800;
+                            color:{% if z.congestion_level >= 8 %}var(--accent-red){% elif z.congestion_level >= 5 %}var(--accent-amber){% else %}var(--accent-emerald){% endif %}">
+                            {{ z.congestion_level }}<small>/10</small>
+                        </span>
+                    </td>
+                    <td style="width:200px;">
+                        <div style="background:rgba(255,255,255,0.05); border-radius:6px; height:8px; overflow:hidden;">
+                            <div style="height:100%; border-radius:6px; width:{{ z.congestion_level * 10 }}%;
+                                transition: width 0.5s ease;
+                                background: {% if z.congestion_level >= 8 %}linear-gradient(90deg,#ef4444,#dc2626){% elif z.congestion_level >= 5 %}linear-gradient(90deg,#f59e0b,#d97706){% else %}linear-gradient(90deg,#10b981,#059669){% endif %};"></div>
+                        </div>
+                    </td>
+                    <td>
+                        {% if z.congestion_level >= 8 %}
+                        <span class="badge badge-critical" style="padding:0.4rem 0.7rem;">
+                            <i class="bi bi-exclamation-triangle-fill"></i> CRITICAL
+                        </span>
+                        {% elif z.congestion_level >= 5 %}
+                        <span class="badge badge-high" style="padding:0.4rem 0.7rem;">
+                            <i class="bi bi-exclamation-circle-fill"></i> HIGH
+                        </span>
+                        {% elif z.congestion_level >= 3 %}
+                        <span class="badge badge-medium" style="padding:0.4rem 0.7rem;">
+                            MODERATE
+                        </span>
+                        {% else %}
+                        <span class="badge badge-low" style="padding:0.4rem 0.7rem;">
+                            <i class="bi bi-check-circle-fill"></i> LOW
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+setInterval(() => {
+    fetch('/api/live-data')
+        .then(r => r.json())
+        .then(data => {
+            console.log('Traffic data refreshed');
+        });
+}, 30000);
+</script>
+{% endblock %}

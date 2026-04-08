@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Live Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="bi bi-grid-1x2-fill" style="color: var(--accent-cyan)"></i> Live Dashboard</h2>
+    <p>Real-time AQI, risk scores, and congestion for all Chennai zones</p>
+</div>
+
+<!-- Summary cards -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="glass-card text-center">
+            <div style="font-size:2rem; font-weight:800; color:var(--accent-cyan)" id="avg-aqi">--</div>
+            <div style="font-size:0.85rem; color:var(--text-secondary)">Avg City AQI</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="glass-card text-center">
+            <div style="font-size:2rem; font-weight:800; color:var(--accent-emerald)" id="low-risk-count">--</div>
+            <div style="font-size:0.85rem; color:var(--text-secondary)">Low Risk Zones</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="glass-card text-center">
+            <div style="font-size:2rem; font-weight:800; color:var(--accent-amber)" id="high-risk-count">--</div>
+            <div style="font-size:0.85rem; color:var(--text-secondary)">High/Critical Zones</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="glass-card text-center">
+            <div style="font-size:2rem; font-weight:800; color:var(--accent-purple)" id="total-vehicles">--</div>
+            <div style="font-size:0.85rem; color:var(--text-secondary)">Total Vehicles</div>
+        </div>
+    </div>
+</div>
+
+<!-- Zone cards -->
+<div class="row g-4" id="zone-cards">
+    {% for zone_id, z in zones.items() %}
+    <div class="col-md-4 col-lg-4" data-zone="{{ zone_id }}">
+        <div class="glass-card">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <h5 style="font-weight:700; margin-bottom:2px;">{{ z.name }}</h5>
+                    <small class="text-secondary">{{ z.lat }}°N, {{ z.lon }}°E</small>
+                </div>
+                <span class="badge rounded-pill {{ 'badge-critical' if z.risk_label == 'CRITICAL' else 'badge-high' if z.risk_label == 'HIGH' else 'badge-medium' if z.risk_label == 'MEDIUM' else 'badge-low' }}"
+                      style="font-size:0.75rem; padding:0.4rem 0.8rem;">
+                    {{ z.risk_label }}
+                </span>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-6">
+                    <div style="background:rgba(59,130,246,0.08); border-radius:10px; padding:0.75rem; text-align:center;">
+                        <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px;">AQI</div>
+                        <div class="zone-aqi {{ 'aqi-good' if z.aqi <= 50 else 'aqi-moderate' if z.aqi <= 100 else 'aqi-unhealthy' if z.aqi <= 150 else 'aqi-very-unhealthy' if z.aqi <= 300 else 'aqi-hazardous' }}"
+                             style="font-size:1.6rem; font-weight:800;">{{ z.aqi }}</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div style="background:rgba(139,92,246,0.08); border-radius:10px; padding:0.75rem; text-align:center;">
+                        <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px;">Risk</div>
+                        <div style="font-size:1.6rem; font-weight:800; color:var(--accent-purple);">{{ z.risk_score }}</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div style="text-align:center;">
+                        <div style="font-size:0.65rem; color:var(--text-secondary);">Vehicles</div>
+                        <div style="font-weight:700; font-size:0.95rem;">{{ z.vehicle_count }}</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div style="text-align:center;">
+                        <div style="font-size:0.65rem; color:var(--text-secondary);">Speed</div>
+                        <div style="font-weight:700; font-size:0.95rem;">{{ z.avg_speed }} <small>km/h</small></div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div style="text-align:center;">
+                        <div style="font-size:0.65rem; color:var(--text-secondary);">Congestion</div>
+                        <div style="font-weight:700; font-size:0.95rem;">{{ z.congestion_level }}<small>/10</small></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mini bar for congestion -->
+            <div style="margin-top:0.75rem;">
+                <div style="background:rgba(255,255,255,0.05); border-radius:6px; height:6px; overflow:hidden;">
+                    <div style="height:100%; border-radius:6px; width:{{ z.congestion_level * 10 }}%;
+                        background: {% if z.congestion_level >= 8 %}var(--accent-red){% elif z.congestion_level >= 5 %}var(--accent-amber){% else %}var(--accent-emerald){% endif %};
+                        transition: width 0.5s ease;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function updateSummary(data) {
+    const zones = Object.values(data);
+    const avgAqi = Math.round(zones.reduce((s, z) => s + z.aqi, 0) / zones.length);
+    const lowRisk = zones.filter(z => z.risk_label === 'LOW' || z.risk_label === 'MEDIUM').length;
+    const highRisk = zones.filter(z => z.risk_label === 'HIGH' || z.risk_label === 'CRITICAL').length;
+    const totalVehicles = zones.reduce((s, z) => s + z.vehicle_count, 0);
+
+    document.getElementById('avg-aqi').textContent = avgAqi;
+    document.getElementById('low-risk-count').textContent = lowRisk;
+    document.getElementById('high-risk-count').textContent = highRisk;
+    document.getElementById('total-vehicles').textContent = totalVehicles.toLocaleString();
+}
+
+function refreshData() {
+    fetch('/api/live-data')
+        .then(r => r.json())
+        .then(data => {
+            updateSummary(data);
+        })
+        .catch(e => console.error('Refresh error:', e));
+}
+
+// Initial summary
+updateSummary({{ zones | tojson }});
+
+// Auto-refresh every 30 seconds
+setInterval(refreshData, 30000);
+</script>
+{% endblock %}

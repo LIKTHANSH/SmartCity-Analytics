@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Safe Routes{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+    #route-map { height: 50vh; border-radius: 12px; border: 1px solid var(--glass-border); }
+    .route-result { display: none; }
+    .route-step { display: flex; align-items: center; gap: 12px; padding: 0.75rem; }
+    .route-step .step-dot {
+        width: 14px; height: 14px; border-radius: 50%;
+        background: var(--accent-blue); border: 2px solid var(--accent-cyan);
+        flex-shrink: 0;
+    }
+    .route-step .step-line {
+        width: 2px; height: 30px; background: var(--accent-blue);
+        margin-left: 6px; margin-top: -8px; margin-bottom: -8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="bi bi-signpost-split-fill" style="color: var(--accent-purple)"></i> Safe Route Recommendation</h2>
+    <p>Find the safest route between zones based on real-time AQI and traffic risk</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="glass-card">
+            <h5 style="font-weight:700; margin-bottom:1rem;"><i class="bi bi-compass"></i> Route Finder</h5>
+
+            <div class="mb-3">
+                <label class="form-label text-secondary" style="font-size:0.85rem;">Source Zone</label>
+                <select class="form-select select-styled" id="source-zone">
+                    {% for name in zone_names %}
+                    <option value="{{ name }}">{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label text-secondary" style="font-size:0.85rem;">Destination Zone</label>
+                <select class="form-select select-styled" id="dest-zone">
+                    {% for name in zone_names %}
+                    <option value="{{ name }}" {% if loop.last %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <button class="btn btn-glow w-100" id="find-route-btn" onclick="findRoute()">
+                <i class="bi bi-search"></i> Find Safest Route
+            </button>
+
+            <!-- Result -->
+            <div class="route-result mt-4" id="route-result">
+                <hr style="border-color:var(--glass-border)">
+                <h6 style="font-weight:700;">Recommended Route</h6>
+                <div id="route-path" style="margin:1rem 0;"></div>
+
+                <div class="row g-2 mt-2">
+                    <div class="col-6">
+                        <div style="background:rgba(139,92,246,0.1); border-radius:10px; padding:0.75rem; text-align:center;">
+                            <div style="font-size:0.7rem; color:var(--text-secondary);">Risk Score</div>
+                            <div id="route-risk" style="font-size:1.3rem; font-weight:800; color:var(--accent-purple);">--</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div style="background:rgba(59,130,246,0.1); border-radius:10px; padding:0.75rem; text-align:center;">
+                            <div style="font-size:0.7rem; color:var(--text-secondary);">Risk Level</div>
+                            <div id="route-label" style="font-size:1.3rem; font-weight:800;">--</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="avoided-zones" class="mt-3" style="display:none;">
+                    <div style="font-size:0.8rem; color:var(--accent-amber); font-weight:600;">
+                        <i class="bi bi-exclamation-triangle"></i> Avoided Zones:
+                    </div>
+                    <div id="avoided-list" style="font-size:0.85rem; color:var(--text-secondary);"></div>
+                </div>
+
+                <div id="route-reason" class="mt-2" style="font-size:0.8rem; color:var(--text-secondary); font-style:italic;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="glass-card p-0" style="overflow:hidden;">
+            <div id="route-map"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const zoneCoords = {
+    "Anna Nagar": [13.0850, 80.2101],
+    "T. Nagar": [13.0418, 80.2341],
+    "Adyar": [13.0012, 80.2565],
+    "Tambaram": [12.9249, 80.1000],
+    "Ambattur": [13.1143, 80.1548],
+};
+
+const routeMap = L.map('route-map', { center: [13.05, 80.22], zoom: 12 });
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; CARTO', maxZoom: 18,
+}).addTo(routeMap);
+
+// Add zone markers
+Object.entries(zoneCoords).forEach(([name, coords]) => {
+    const icon = L.divIcon({
+        html: `<div style="background:var(--accent-blue); color:#fff; padding:3px 8px;
+               border-radius:6px; font-size:0.75rem; font-weight:600;
+               font-family:Inter; white-space:nowrap;">${name}</div>`,
+        className: '', iconSize: [80, 22], iconAnchor: [40, 11],
+    });
+    L.marker(coords, { icon }).addTo(routeMap);
+});
+
+let routeLine = null;
+
+function findRoute() {
+    const src = document.getElementById('source-zone').value;
+    const dst = document.getElementById('dest-zone').value;
+    const btn = document.getElementById('find-route-btn');
+
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Finding...';
+    btn.disabled = true;
+
+    fetch('/api/route', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source_zone: src, destination_zone: dst }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.innerHTML = '<i class="bi bi-search"></i> Find Safest Route';
+        btn.disabled = false;
+
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+
+        document.getElementById('route-result').style.display = 'block';
+
+        // Build path visualization
+        let pathHtml = '';
+        data.recommended_route.forEach((zone, i) => {
+            pathHtml += `<div class="route-step">
+                <div class="step-dot"></div>
+                <div style="font-weight:600;">${zone}</div>
+            </div>`;
+            if (i < data.recommended_route.length - 1) {
+                pathHtml += `<div style="margin-left:6px;"><div class="route-step" style="padding:0;">
+                    <div style="width:2px; height:20px; background:var(--accent-blue); margin-left:5px;"></div>
+                </div></div>`;
+            }
+        });
+        document.getElementById('route-path').innerHTML = pathHtml;
+        document.getElementById('route-risk').textContent = data.total_risk_score;
+
+        const label = data.risk_label;
+        const labelEl = document.getElementById('route-label');
+        labelEl.textContent = label;
+        labelEl.style.color = label === 'CRITICAL' ? 'var(--accent-red)' :
+            label === 'HIGH' ? '#f97316' : label === 'MEDIUM' ? 'var(--accent-amber)' : 'var(--accent-emerald)';
+
+        if (data.avoided_zones && data.avoided_zones.length > 0) {
+            document.getElementById('avoided-zones').style.display = 'block';
+            document.getElementById('avoided-list').textContent = data.avoided_zones.join(', ');
+        } else {
+            document.getElementById('avoided-zones').style.display = 'none';
+        }
+
+        document.getElementById('route-reason').textContent = data.reason || '';
+
+        // Draw route on map
+        if (routeLine) routeMap.removeLayer(routeLine);
+        const latlngs = data.recommended_route.map(name => zoneCoords[name]).filter(Boolean);
+        if (latlngs.length > 1) {
+            routeLine = L.polyline(latlngs, {
+                color: '#3b82f6', weight: 4, opacity: 0.8,
+                dashArray: '10, 6',
+            }).addTo(routeMap);
+            routeMap.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+        }
+    })
+    .catch(err => {
+        btn.innerHTML = '<i class="bi bi-search"></i> Find Safest Route';
+        btn.disabled = false;
+        console.error(err);
+    });
+}
+</script>
+{% endblock %}

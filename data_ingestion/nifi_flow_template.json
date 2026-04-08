@@ -1,0 +1,118 @@
+{
+  "flowContents": {
+    "identifier": "smart-city-nifi-flow",
+    "name": "Smart City Data Ingestion Flow",
+    "comments": "Ingests AQI, Weather, and Traffic data and publishes to Kafka topics",
+    "processors": [
+      {
+        "identifier": "fetch-aqi-data",
+        "name": "Fetch AQI Data",
+        "type": "org.apache.nifi.processors.standard.InvokeHTTP",
+        "schedulingPeriod": "5 min",
+        "properties": {
+          "HTTP Method": "GET",
+          "Remote URL": "http://api.openweathermap.org/data/2.5/air_pollution?lat=${zone_lat}&lon=${zone_lon}&appid=${api_key}",
+          "Connection Timeout": "10 sec",
+          "Read Timeout": "10 sec"
+        },
+        "autoTerminatedRelationships": ["retry", "no retry", "failure"]
+      },
+      {
+        "identifier": "fetch-weather-data",
+        "name": "Fetch Weather Data",
+        "type": "org.apache.nifi.processors.standard.InvokeHTTP",
+        "schedulingPeriod": "5 min",
+        "properties": {
+          "HTTP Method": "GET",
+          "Remote URL": "http://api.openweathermap.org/data/2.5/weather?lat=${zone_lat}&lon=${zone_lon}&appid=${api_key}",
+          "Connection Timeout": "10 sec",
+          "Read Timeout": "10 sec"
+        },
+        "autoTerminatedRelationships": ["retry", "no retry", "failure"]
+      },
+      {
+        "identifier": "get-traffic-csv",
+        "name": "Get Traffic CSV Files",
+        "type": "org.apache.nifi.processors.standard.GetFile",
+        "schedulingPeriod": "30 sec",
+        "properties": {
+          "Input Directory": "C:\\nifi_input",
+          "File Filter": "traffic_.*\\.csv",
+          "Keep Source File": "false",
+          "Recurse Subdirectories": "false"
+        }
+      },
+      {
+        "identifier": "extract-aqi-fields",
+        "name": "Extract AQI Fields",
+        "type": "org.apache.nifi.processors.standard.EvaluateJsonPath",
+        "properties": {
+          "Destination": "flowfile-attribute",
+          "aqi": "$.list[0].main.aqi",
+          "co": "$.list[0].components.co",
+          "no2": "$.list[0].components.no2",
+          "o3": "$.list[0].components.o3",
+          "so2": "$.list[0].components.so2",
+          "pm2_5": "$.list[0].components.pm2_5",
+          "pm10": "$.list[0].components.pm10"
+        }
+      },
+      {
+        "identifier": "extract-weather-fields",
+        "name": "Extract Weather Fields",
+        "type": "org.apache.nifi.processors.standard.EvaluateJsonPath",
+        "properties": {
+          "Destination": "flowfile-attribute",
+          "temp": "$.main.temp",
+          "humidity": "$.main.humidity",
+          "wind_speed": "$.wind.speed",
+          "description": "$.weather[0].description"
+        }
+      },
+      {
+        "identifier": "publish-aqi-kafka",
+        "name": "Publish AQI to Kafka",
+        "type": "org.apache.nifi.processors.kafka.publisher.PublishKafka",
+        "properties": {
+          "Kafka Brokers": "localhost:9092",
+          "Topic Name": "pollution_topic",
+          "Delivery Guarantee": "1",
+          "Message Key Field": "zone_id"
+        }
+      },
+      {
+        "identifier": "publish-weather-kafka",
+        "name": "Publish Weather to Kafka",
+        "type": "org.apache.nifi.processors.kafka.publisher.PublishKafka",
+        "properties": {
+          "Kafka Brokers": "localhost:9092",
+          "Topic Name": "weather_topic",
+          "Delivery Guarantee": "1",
+          "Message Key Field": "zone_id"
+        }
+      },
+      {
+        "identifier": "publish-traffic-kafka",
+        "name": "Publish Traffic to Kafka",
+        "type": "org.apache.nifi.processors.kafka.publisher.PublishKafka",
+        "properties": {
+          "Kafka Brokers": "localhost:9092",
+          "Topic Name": "traffic_topic",
+          "Delivery Guarantee": "1"
+        }
+      }
+    ],
+    "connections": [
+      {"source": "fetch-aqi-data", "destination": "extract-aqi-fields", "relationships": ["Response"]},
+      {"source": "extract-aqi-fields", "destination": "publish-aqi-kafka", "relationships": ["matched"]},
+      {"source": "fetch-weather-data", "destination": "extract-weather-fields", "relationships": ["Response"]},
+      {"source": "extract-weather-fields", "destination": "publish-weather-kafka", "relationships": ["matched"]},
+      {"source": "get-traffic-csv", "destination": "publish-traffic-kafka", "relationships": ["success"]}
+    ],
+    "variables": {
+      "api_key": "YOUR_API_KEY_HERE",
+      "zone_lat": "13.0850",
+      "zone_lon": "80.2101"
+    }
+  }
+}

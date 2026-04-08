@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}AQI Heatmap{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+    #map { height: 65vh; border-radius: 16px; border: 1px solid var(--glass-border); }
+    .zone-popup { font-family: 'Inter', sans-serif; }
+    .zone-popup h6 { font-weight: 700; margin-bottom: 8px; }
+    .zone-popup .stat { display: flex; justify-content: space-between; padding: 3px 0; font-size: 0.85rem; }
+    .legend {
+        display: flex; gap: 1rem; flex-wrap: wrap;
+        padding: 1rem; background: var(--bg-glass);
+        border: 1px solid var(--glass-border);
+        border-radius: 12px; margin-top: 1rem;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+    .legend-color { width: 16px; height: 16px; border-radius: 4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="bi bi-map-fill" style="color: var(--accent-emerald)"></i> AQI Heatmap</h2>
+    <p>Interactive map of Chennai air quality with zone-level drill-down</p>
+</div>
+
+<div class="glass-card p-0" style="overflow:hidden;">
+    <div id="map"></div>
+</div>
+
+<div class="legend">
+    <div class="legend-item"><div class="legend-color" style="background:#22c55e"></div> Good (0-50)</div>
+    <div class="legend-item"><div class="legend-color" style="background:#eab308"></div> Moderate (51-100)</div>
+    <div class="legend-item"><div class="legend-color" style="background:#f97316"></div> Unhealthy (101-150)</div>
+    <div class="legend-item"><div class="legend-color" style="background:#ef4444"></div> Very Unhealthy (151-300)</div>
+    <div class="legend-item"><div class="legend-color" style="background:#a855f7"></div> Hazardous (301+)</div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const zones = {{ zones | tojson }};
+
+const map = L.map('map', {
+    center: [13.05, 80.22],
+    zoom: 12,
+    zoomControl: true,
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; CARTO',
+    maxZoom: 18,
+}).addTo(map);
+
+function getAqiColor(aqi) {
+    if (aqi <= 50) return '#22c55e';
+    if (aqi <= 100) return '#eab308';
+    if (aqi <= 150) return '#f97316';
+    if (aqi <= 300) return '#ef4444';
+    return '#a855f7';
+}
+
+Object.entries(zones).forEach(([id, z]) => {
+    const color = getAqiColor(z.aqi);
+
+    // Circle overlay
+    L.circle([z.lat, z.lon], {
+        radius: 1500,
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.25,
+        weight: 2,
+    }).addTo(map);
+
+    // Marker
+    const icon = L.divIcon({
+        html: `<div style="background:${color}; color:#fff; padding:4px 10px;
+               border-radius:8px; font-weight:700; font-size:0.9rem;
+               box-shadow:0 2px 10px ${color}80; text-align:center;
+               font-family:Inter,sans-serif;">${z.aqi}</div>`,
+        className: '',
+        iconSize: [50, 28],
+        iconAnchor: [25, 14],
+    });
+
+    const marker = L.marker([z.lat, z.lon], { icon }).addTo(map);
+
+    marker.bindPopup(`
+        <div class="zone-popup" style="min-width:180px;">
+            <h6 style="color:${color}">${z.name}</h6>
+            <div class="stat"><span>AQI</span><strong>${z.aqi}</strong></div>
+            <div class="stat"><span>Risk Score</span><strong>${z.risk_score}</strong></div>
+            <div class="stat"><span>Risk Level</span><strong>${z.risk_label}</strong></div>
+            <div class="stat"><span>Vehicles</span><strong>${z.vehicle_count}</strong></div>
+            <div class="stat"><span>Congestion</span><strong>${z.congestion_level}/10</strong></div>
+            <div class="stat"><span>Predicted AQI</span><strong>${z.predicted_aqi}</strong></div>
+            <hr style="border-color:#333; margin:8px 0;">
+            <div class="stat"><span>Temp</span><strong>${z.temp}°C</strong></div>
+            <div class="stat"><span>Humidity</span><strong>${z.humidity}%</strong></div>
+            <div class="stat"><span>Wind</span><strong>${z.wind_speed} km/h</strong></div>
+        </div>
+    `);
+});
+</script>
+{% endblock %}

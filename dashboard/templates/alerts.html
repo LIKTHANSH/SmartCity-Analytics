@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Risk Notifications{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="bi bi-bell-fill" style="color: var(--accent-red)"></i> Risk Notifications</h2>
+    <p>Live feed of triggered alerts — AQI spikes, adaptive thresholds, congestion warnings</p>
+</div>
+
+<!-- Filters -->
+<div class="glass-card mb-4">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label text-secondary" style="font-size:0.85rem;">Zone</label>
+            <select class="form-select select-styled" id="filter-zone" onchange="loadAlerts()">
+                <option value="">All Zones</option>
+                <option value="anna_nagar">Anna Nagar</option>
+                <option value="t_nagar">T. Nagar</option>
+                <option value="adyar">Adyar</option>
+                <option value="tambaram">Tambaram</option>
+                <option value="ambattur">Ambattur</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label text-secondary" style="font-size:0.85rem;">Severity</label>
+            <select class="form-select select-styled" id="filter-severity" onchange="loadAlerts()">
+                <option value="">All Severities</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-glow" onclick="loadAlerts()">
+                <i class="bi bi-funnel"></i> Apply Filter
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Alert feed -->
+<div id="alert-feed">
+    <div class="text-center py-5">
+        <div class="spinner-border text-info" role="status"></div>
+        <p class="text-secondary mt-2">Loading alerts...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const zoneNames = {
+    'anna_nagar': 'Anna Nagar', 't_nagar': 'T. Nagar',
+    'adyar': 'Adyar', 'tambaram': 'Tambaram', 'ambattur': 'Ambattur'
+};
+
+function getSeverityIcon(severity) {
+    switch(severity) {
+        case 'CRITICAL': return '<i class="bi bi-exclamation-octagon-fill" style="color:var(--accent-red)"></i>';
+        case 'HIGH': return '<i class="bi bi-exclamation-triangle-fill" style="color:#f97316"></i>';
+        case 'MEDIUM': return '<i class="bi bi-exclamation-circle-fill" style="color:var(--accent-amber)"></i>';
+        default: return '<i class="bi bi-info-circle-fill" style="color:var(--accent-blue)"></i>';
+    }
+}
+
+function timeAgo(isoStr) {
+    const diff = (Date.now() - new Date(isoStr)) / 1000;
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+    if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+    return Math.floor(diff/86400) + 'd ago';
+}
+
+function loadAlerts() {
+    const zone = document.getElementById('filter-zone').value;
+    const severity = document.getElementById('filter-severity').value;
+
+    let url = '/api/alerts?';
+    if (zone) url += `zone=${zone}&`;
+    if (severity) url += `severity=${severity}&`;
+
+    fetch(url)
+        .then(r => r.json())
+        .then(alerts => {
+            const feed = document.getElementById('alert-feed');
+            if (!alerts.length) {
+                feed.innerHTML = `<div class="glass-card text-center py-4">
+                    <i class="bi bi-check-circle" style="font-size:2rem; color:var(--accent-emerald)"></i>
+                    <p class="mt-2 text-secondary">No alerts matching filters</p>
+                </div>`;
+                return;
+            }
+
+            let html = '';
+            alerts.forEach(a => {
+                const badgeClass = `badge-${a.severity.toLowerCase()}`;
+                const zoneName = zoneNames[a.zone_id] || a.zone_id;
+                html += `
+                <div class="glass-card mb-3" style="
+                    border-left: 3px solid ${a.severity==='CRITICAL'?'var(--accent-red)':a.severity==='HIGH'?'#f97316':a.severity==='MEDIUM'?'var(--accent-amber)':'var(--accent-blue)'};
+                    padding: 1rem 1.25rem;">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="d-flex gap-3">
+                            <div style="font-size:1.5rem; line-height:1;">${getSeverityIcon(a.severity)}</div>
+                            <div>
+                                <div style="font-weight:700; font-size:0.95rem;">${zoneName}</div>
+                                <div style="font-size:0.85rem; color:var(--text-secondary); margin-top:2px;">${a.message}</div>
+                                <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">
+                                    <i class="bi bi-clock"></i> ${timeAgo(a.triggered_at)} &middot;
+                                    <span style="text-transform:uppercase; letter-spacing:0.5px;">${a.alert_type}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <span class="badge rounded-pill ${badgeClass}" style="padding:0.35rem 0.7rem; font-size:0.7rem;">
+                            ${a.severity}
+                        </span>
+                    </div>
+                </div>`;
+            });
+            feed.innerHTML = html;
+        })
+        .catch(err => {
+            document.getElementById('alert-feed').innerHTML =
+                `<div class="glass-card text-center py-4 text-danger">Error loading alerts</div>`;
+        });
+}
+
+// Initial load
+loadAlerts();
+
+// Auto-refresh every 30s
+setInterval(loadAlerts, 30000);
+</script>
+{% endblock %}

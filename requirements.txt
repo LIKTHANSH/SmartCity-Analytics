@@ -1,0 +1,20 @@
+# Smart City — Python Dependencies
+python-dotenv==1.1.0
+requests==2.32.3
+kafka-python==2.0.2
+psycopg2-binary==2.9.10
+SQLAlchemy==2.0.36
+elasticsearch==8.17.2
+pandas==2.2.3
+numpy==1.26.4
+pyspark==3.5.4
+tensorflow==2.16.2
+scikit-learn==1.6.1
+joblib==1.4.2
+Flask==3.1.0
+Flask-CORS==5.0.1
+folium==0.19.5
+networkx==3.4.2
+APScheduler==3.10.4
+fpdf2==2.8.3
+pytz==2025.1
